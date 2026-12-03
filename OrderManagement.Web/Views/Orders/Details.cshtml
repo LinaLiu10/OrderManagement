@@ -1,0 +1,40 @@
+@using OrderManagement.Domain
+@model Order
+@{
+    ViewData["Title"] = "訂單詳細資料";
+}
+
+<h1>訂單詳細資料</h1>
+<dl class="row mt-3">
+    <dt class="col-sm-3">訂單編號</dt><dd class="col-sm-9">@Model.OrderNo</dd>
+    <dt class="col-sm-3">狀態</dt><dd class="col-sm-9">@Html.DisplayFor(m => m.Status)</dd>
+    <dt class="col-sm-3">建立時間（UTC）</dt><dd class="col-sm-9">@Model.CreatedAt.ToString("yyyy-MM-dd HH:mm:ss")</dd>
+    <dt class="col-sm-3">異動時間（UTC）</dt><dd class="col-sm-9">@(Model.UpdatedAt?.ToString("yyyy-MM-dd HH:mm:ss") ?? "尚未修改")</dd>
+</dl>
+<div class="table-responsive">
+    <table class="table">
+        <thead><tr><th>商品編號</th><th>名稱</th><th>下單單價</th><th>數量</th><th>小計</th></tr></thead>
+        <tbody>
+            @foreach (var item in Model.Items)
+            {
+                <tr>
+                    <td>@item.Product.Code</td><td>@item.Product.Name</td><td>@item.UnitPrice.ToString("G29")</td>
+                    <td>@item.Quantity</td><td>@item.Subtotal.ToString("G29")</td>
+                </tr>
+            }
+        </tbody>
+        <tfoot><tr><th colspan="4">總金額</th><td>@Model.TotalAmount.ToString("G29")</td></tr></tfoot>
+    </table>
+</div>
+<div class="d-flex gap-2">
+    @if (Model.Status == OrderStatus.Confirmed)
+    {
+        <form asp-action="Ship" asp-route-id="@Model.Id" method="post">
+            <button class="btn btn-primary">確認出貨</button>
+        </form>
+        <form asp-action="Cancel" asp-route-id="@Model.Id" method="post">
+            <button class="btn btn-outline-danger">取消訂單</button>
+        </form>
+    }
+    <a asp-action="Index" class="btn btn-outline-secondary">返回訂單清單</a>
+</div>

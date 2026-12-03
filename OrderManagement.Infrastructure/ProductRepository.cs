@@ -36,6 +36,11 @@ public class ProductRepository : IProductRepository
         return _dbContext.Products.SingleOrDefaultAsync(p => p.Id == id, token);
     }
 
+    public Task<bool> HasOrderItemsAsync(int productId, CancellationToken token)
+    {
+        return _dbContext.OrderItems.AnyAsync(i => i.ProductId == productId, token);
+    }
+
     public Task<bool> CodeExistsAsync(string code, int? exceptId, CancellationToken token)
     {
         return _dbContext.Products.AnyAsync(
@@ -70,6 +75,13 @@ public class ProductRepository : IProductRepository
         {
             _logger.LogWarning(ex, "儲存時商品 {ProductId} 已被修改或刪除", product.Id);
             throw new BusinessRuleException("商品已異動，請重新載入後再試。", inner: ex);
+        }
+        catch (DbUpdateException ex) when (
+            ex.InnerException is PostgresException postgres &&
+            postgres.SqlState == PostgresErrorCodes.ForeignKeyViolation &&
+            postgres.ConstraintName == "FK_OrderItems_Products_ProductId")
+        {
+            throw new BusinessRuleException("已被訂單引用的商品不可刪除。", inner: ex);
         }
         // 兩筆請求可能同時通過編號檢查。只轉換商品編號索引的衝突。
         catch (DbUpdateException ex) when (

@@ -1,16 +1,16 @@
 # OrderManagement
 
-提供商品建檔與庫存維護功能。使用 .NET 10 LTS、ASP.NET Core MVC、Razor 與 Bootstrap，資料存取採 EF Core 10 和 PostgreSQL。測試使用 xUnit 與 Moq。
+提供商品建檔、庫存維護與訂單管理功能。使用 .NET 10 LTS、ASP.NET Core MVC、Razor 與 Bootstrap，資料存取採 EF Core 10 和 PostgreSQL。測試使用 xUnit 與 Moq。
 
 ## 專案分工
 
 | 專案 | 職責 |
 | --- | --- |
 | OrderManagement.Web | Controller、表單 ViewModel、繁體中文畫面、DI 註冊與網站啟動 |
-| OrderManagement.Application | ProductService、輸入與查詢 DTO、Repository 介面、商業例外 |
-| OrderManagement.Domain | Product 實體 |
+| OrderManagement.Application | 商品與訂單 Service、輸入與查詢 DTO、Repository 介面、商業例外 |
+| OrderManagement.Domain | 商品、訂單、訂單明細與訂單狀態 |
 | OrderManagement.Infrastructure | PostgreSQL DbContext、Repository 實作、Migration 與初始商品 |
-| OrderManagement.UnitTests | 以 Mock Repository 驗證 ProductService 的讀寫流程與商業規則 |
+| OrderManagement.UnitTests | 以 Mock Repository 驗證商品與訂單的讀寫流程與商業規則 |
 
 Application 參考 Domain。Infrastructure 實作 Application 定義的介面，由 Web 在啟動時註冊。每個 HTTP 請求使用各自的 DbContext。
 
@@ -51,7 +51,9 @@ $env:DOTNET_ROOT = Split-Path $dotnet
 ## 商業規則與測試
 
 - 編號與名稱必填並去除前後空白，編號以大寫儲存。編號不可重複，修改時排除商品本身。
-- 價格須大於零，庫存須為非負整數。只有庫存為零的商品可刪除。
+- 價格須大於零，庫存須為非負整數。只有庫存為零且未被訂單引用的商品可刪除。
+- 從導覽列的「訂單管理」建立多商品訂單。後端依商品當下單價計算明細與總額，將訂單、明細與扣庫存一併儲存。日後調價仍保留下單時的金額。
+- 已成立訂單可取消或出貨。取消與回補庫存在同一次儲存完成，出貨只變更訂單。資料庫更新會檢查原訂單狀態與涉及異動的商品版本；發生衝突時整筆回滾，請重新載入確認。
 - 建立與異動時間由 Service 寫入 UTC。修改保留建立時間，找不到商品時中止修改或刪除。
 - 資料庫以唯一索引處理同時寫入相同編號的競爭。寫入期間若庫存或異動時間改變，會提示重新載入商品。
 - 執行 `& $dotnet test` 即可執行單元測試。測試涵蓋查詢、正規化、重複編號、價格與庫存邊界，以及驗證失敗時不得寫入的情境，無須建立 PostgreSQL 資料庫。
