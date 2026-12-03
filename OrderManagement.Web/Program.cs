@@ -20,6 +20,8 @@ if (string.IsNullOrWhiteSpace(connection))
 builder.Services.AddDbContext<ProductDbContext>(options => options.UseNpgsql(connection));
 builder.Services.AddScoped<IProductRepository, ProductRepository>();
 builder.Services.AddScoped<ProductService>();
+builder.Services.AddScoped<IOrderRepository, OrderRepository>();
+builder.Services.AddScoped<OrderService>();
 
 var app = builder.Build();
 await using (var scope = app.Services.CreateAsyncScope())

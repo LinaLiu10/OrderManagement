@@ -1,0 +1,51 @@
+@using OrderManagement.Domain
+@model OrderList
+@{
+    ViewData["Title"] = "訂單清單";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1>訂單清單</h1>
+    <a class="btn btn-primary" asp-action="Create">新增訂單</a>
+</div>
+<form asp-action="Index" method="get" class="row g-2 align-items-end mb-4">
+    <div class="col-sm-5">
+        <label asp-for="OrderNo" class="form-label">訂單編號</label>
+        <input asp-for="OrderNo" class="form-control" type="search" />
+    </div>
+    <div class="col-sm-3">
+        <label asp-for="Status" class="form-label">狀態</label>
+        <select asp-for="Status" asp-items="Html.GetEnumSelectList<OrderStatus>()" class="form-select">
+            <option value="">全部狀態</option>
+        </select>
+    </div>
+    <div class="col-auto">
+        <button class="btn btn-outline-primary">搜尋</button>
+        <a asp-action="Index" class="btn btn-link">清除</a>
+    </div>
+</form>
+@if (Model.Orders.Count == 0)
+{
+    <p class="alert alert-light">沒有符合條件的訂單。</p>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table align-middle">
+            <thead>
+                <tr><th>訂單編號</th><th>狀態</th><th>總金額</th><th>建立時間（UTC）</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var order in Model.Orders)
+                {
+                    <tr>
+                        <td><a asp-action="Details" asp-route-id="@order.Id">@order.OrderNo</a></td>
+                        <td>@Html.DisplayFor(_ => order.Status)</td>
+                        <td>@order.TotalAmount.ToString("G29")</td>
+                        <td>@order.CreatedAt.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}

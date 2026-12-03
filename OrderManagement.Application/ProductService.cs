@@ -50,6 +50,11 @@ public class ProductService
             throw new BusinessRuleException("尚有庫存的商品不可刪除。");
         }
 
+        if (await _repository.HasOrderItemsAsync(id, token))
+        {
+            throw new BusinessRuleException("已被訂單引用的商品不可刪除。");
+        }
+
         await _repository.DeleteAsync(product, token);
     }
 
