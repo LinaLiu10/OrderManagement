@@ -1,4 +1,4 @@
-using Microsoft.Data.Sqlite;
+using Npgsql;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using OrderManagement.Application;
@@ -73,9 +73,9 @@ public class ProductRepository : IProductRepository
         }
         // 兩筆請求可能同時通過編號檢查。只轉換商品編號索引的衝突。
         catch (DbUpdateException ex) when (
-            ex.InnerException is SqliteException sqlite &&
-            sqlite.SqliteExtendedErrorCode == 2067 &&
-            sqlite.Message.Contains("Products.Code", StringComparison.Ordinal))
+            ex.InnerException is PostgresException postgres &&
+            postgres.SqlState == PostgresErrorCodes.UniqueViolation &&
+            postgres.ConstraintName == "IX_Products_Code")
         {
             _logger.LogWarning(ex, "寫入商品編號 {ProductCode} 時發生唯一索引衝突", product.Code);
             throw new DuplicateCodeException(ex);

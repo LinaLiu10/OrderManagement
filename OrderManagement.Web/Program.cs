@@ -1,4 +1,3 @@
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using OrderManagement.Application;
 using OrderManagement.Infrastructure;
@@ -13,9 +12,12 @@ builder.Services.AddControllersWithViews(options =>
     options.ModelBindingMessageProvider.SetValueMustNotBeNullAccessor(_ => "請輸入有效的值。");
 });
 
-var connection = new SqliteConnectionStringBuilder(builder.Configuration.GetConnectionString("Products"));
-connection.DataSource = Path.GetFullPath(connection.DataSource, builder.Environment.ContentRootPath);
-builder.Services.AddDbContext<ProductDbContext>(options => options.UseSqlite(connection.ToString()));
+var connection = builder.Configuration.GetConnectionString("Products");
+if (string.IsNullOrWhiteSpace(connection))
+{
+    throw new InvalidOperationException("請設定 ConnectionStrings:Products。");
+}
+builder.Services.AddDbContext<ProductDbContext>(options => options.UseNpgsql(connection));
 builder.Services.AddScoped<IProductRepository, ProductRepository>();
 builder.Services.AddScoped<ProductService>();
 

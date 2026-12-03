@@ -1,6 +1,6 @@
 # OrderManagement
 
-第一階段提供商品建檔與庫存維護功能。使用 .NET 10 LTS、ASP.NET Core MVC、Razor 與 Bootstrap，資料存取採 EF Core 10 和 SQLite。測試使用 xUnit 與 Moq。
+提供商品建檔與庫存維護功能。使用 .NET 10 LTS、ASP.NET Core MVC、Razor 與 Bootstrap，資料存取採 EF Core 10 和 PostgreSQL。測試使用 xUnit 與 Moq。
 
 ## 專案分工
 
@@ -9,7 +9,7 @@
 | OrderManagement.Web | Controller、表單 ViewModel、繁體中文畫面、DI 註冊與網站啟動 |
 | OrderManagement.Application | ProductService、輸入與查詢 DTO、Repository 介面、商業例外 |
 | OrderManagement.Domain | Product 實體 |
-| OrderManagement.Infrastructure | SQLite DbContext、Repository 實作、Migration 與初始商品 |
+| OrderManagement.Infrastructure | PostgreSQL DbContext、Repository 實作、Migration 與初始商品 |
 | OrderManagement.UnitTests | 以 Mock Repository 驗證 ProductService 的讀寫流程與商業規則 |
 
 Application 參考 Domain。Infrastructure 實作 Application 定義的介面，由 Web 在啟動時註冊。每個 HTTP 請求使用各自的 DbContext。
@@ -20,6 +20,9 @@ Application 參考 Domain。Infrastructure 實作 Application 定義的介面，
 
 ```powershell
 $dotnet = (Resolve-Path ..\.dotnet\dotnet.exe).Path
+# 先啟動 PostgreSQL 16 並建立 ordermanagement 資料庫。
+# 輸入完整連線字串，格式為 Host=localhost;Port=5432;Database=ordermanagement;Username=<使用者>;Password=<密碼>
+$env:ConnectionStrings__Products = [System.Net.NetworkCredential]::new('', (Read-Host 'PostgreSQL 連線字串' -AsSecureString)).Password
 & $dotnet --info
 & $dotnet restore
 & $dotnet build --no-restore
@@ -31,7 +34,7 @@ $dotnet = (Resolve-Path ..\.dotnet\dotnet.exe).Path
 
 ## 資料庫與 Migration
 
-Web 啟動時會套用未執行的 Migration。連線設定在 `OrderManagement.Web/appsettings.json` 的 `ConnectionStrings:Products`，相對路徑以 Web 專案的內容根目錄為準。預設建立 `OrderManagement.Web/products.db`。首次套用 Migration 會新增無線鍵盤與零庫存的旅行滑鼠，方便驗證刪除限制。
+Web 啟動時會套用未執行的 Migration。連線由 ASP.NET Core 的 ConnectionStrings:Products 設定取得。首次套用 Migration 會新增無線鍵盤與零庫存的旅行滑鼠，方便驗證刪除限制。
 
 需要在啟動前更新資料庫，或檢查目前 Migration 時，從方案目錄使用專案內的 EF CLI 工具清單。
 
@@ -51,4 +54,4 @@ $env:DOTNET_ROOT = Split-Path $dotnet
 - 價格須大於零，庫存須為非負整數。只有庫存為零的商品可刪除。
 - 建立與異動時間由 Service 寫入 UTC。修改保留建立時間，找不到商品時中止修改或刪除。
 - 資料庫以唯一索引處理同時寫入相同編號的競爭。寫入期間若庫存或異動時間改變，會提示重新載入商品。
-- 執行 `& $dotnet test` 即可執行單元測試。測試涵蓋查詢、正規化、重複編號、價格與庫存邊界，以及驗證失敗時不得寫入的情境，無須建立 SQLite 資料庫。
+- 執行 `& $dotnet test` 即可執行單元測試。測試涵蓋查詢、正規化、重複編號、價格與庫存邊界，以及驗證失敗時不得寫入的情境，無須建立 PostgreSQL 資料庫。
