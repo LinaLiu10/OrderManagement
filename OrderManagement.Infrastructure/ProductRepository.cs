@@ -1,0 +1,84 @@
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using OrderManagement.Application;
+using OrderManagement.Domain;
+
+namespace OrderManagement.Infrastructure;
+
+public class ProductRepository : IProductRepository
+{
+    private readonly ProductDbContext _dbContext;
+    private readonly ILogger<ProductRepository> _logger;
+
+    public ProductRepository(ProductDbContext dbContext, ILogger<ProductRepository> logger)
+    {
+        _dbContext = dbContext;
+        _logger = logger;
+    }
+
+    public Task<List<Product>> SearchAsync(string? term, CancellationToken token)
+    {
+        var query = _dbContext.Products.AsNoTracking();
+        if (!string.IsNullOrEmpty(term))
+        {
+            var code = term.ToUpperInvariant();
+            query = query.Where(p => p.Code.Contains(code) || p.Name.Contains(term));
+        }
+
+        return query
+            .OrderBy(p => p.Code)
+            .ToListAsync(token);
+    }
+
+    public Task<Product?> FindAsync(int id, CancellationToken token)
+    {
+        return _dbContext.Products.SingleOrDefaultAsync(p => p.Id == id, token);
+    }
+
+    public Task<bool> CodeExistsAsync(string code, int? exceptId, CancellationToken token)
+    {
+        return _dbContext.Products.AnyAsync(
+            p => p.Code == code && (!exceptId.HasValue || p.Id != exceptId),
+            token);
+    }
+
+    public Task AddAsync(Product product, CancellationToken token)
+    {
+        _dbContext.Products.Add(product);
+        return SaveAsync(product, token);
+    }
+
+    public Task UpdateAsync(Product product, CancellationToken token)
+    {
+        return SaveAsync(product, token);
+    }
+
+    public Task DeleteAsync(Product product, CancellationToken token)
+    {
+        _dbContext.Products.Remove(product);
+        return SaveAsync(product, token);
+    }
+
+    private async Task SaveAsync(Product product, CancellationToken token)
+    {
+        try
+        {
+            await _dbContext.SaveChangesAsync(token);
+        }
+        catch (DbUpdateConcurrencyException ex)
+        {
+            _logger.LogWarning(ex, "儲存時商品 {ProductId} 已被修改或刪除", product.Id);
+            throw new BusinessRuleException("商品已異動，請重新載入後再試。", inner: ex);
+        }
+        // 兩筆請求可能同時通過編號檢查。只轉換商品編號索引的衝突。
+        catch (DbUpdateException ex) when (
+            ex.InnerException is SqliteException sqlite &&
+            sqlite.SqliteExtendedErrorCode == 2067 &&
+            sqlite.Message.Contains("Products.Code", StringComparison.Ordinal))
+        {
+            _logger.LogWarning(ex, "寫入商品編號 {ProductCode} 時發生唯一索引衝突", product.Code);
+            throw new DuplicateCodeException(ex);
+        }
+    }
+}

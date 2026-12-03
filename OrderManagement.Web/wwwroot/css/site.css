@@ -1,0 +1,15 @@
+h1 {
+    font-size: 1.75rem;
+}
+
+.product-form {
+    max-width: 36rem;
+}
+
+.search-box {
+    max-width: 26rem;
+}
+
+.input-validation-error {
+    border-color: var(--bs-danger);
+}

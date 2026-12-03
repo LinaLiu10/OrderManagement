@@ -1,0 +1,59 @@
+@model IReadOnlyList<ProductDto>
+
+@{
+    ViewData["Title"] = "商品清單";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1>商品清單</h1>
+    <a class="btn btn-primary" asp-action="Create">新增商品</a>
+</div>
+
+<form method="get" asp-action="Index" class="mb-4">
+    <label for="term" class="form-label">搜尋商品編號或名稱</label>
+    <div class="d-flex gap-2">
+        <input id="term" name="term" value="@ViewData["Term"]" class="form-control search-box" type="search" />
+        <button class="btn btn-outline-primary">搜尋</button>
+        <a class="btn btn-link" asp-action="Index">清除</a>
+    </div>
+</form>
+
+@if (Model.Count == 0)
+{
+    <p class="alert alert-light">沒有符合條件的商品。</p>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table align-middle">
+            <thead>
+                <tr>
+                    <th>商品編號</th>
+                    <th>名稱</th>
+                    <th>價格</th>
+                    <th>庫存</th>
+                    <th>狀態</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var product in Model)
+                {
+                    <tr>
+                        <td>@product.Code</td>
+                        <td>
+                            <a asp-action="Details" asp-route-id="@product.Id">@product.Name</a>
+                        </td>
+                        <td>@product.Price.ToString("G29")</td>
+                        <td>@product.Stock</td>
+                        <td>@(product.IsActive ? "啟用" : "停用")</td>
+                        <td class="text-nowrap">
+                            <a asp-action="Edit" asp-route-id="@product.Id">編輯</a>
+                            <a class="ms-2 text-danger" asp-action="Delete" asp-route-id="@product.Id">刪除</a>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}

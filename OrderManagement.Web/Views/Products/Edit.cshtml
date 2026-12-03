@@ -1,0 +1,15 @@
+@model ProductForm
+
+@{
+    ViewData["Title"] = "編輯商品";
+}
+
+<h1>編輯商品</h1>
+<form asp-action="Edit"
+      asp-route-id="@ViewContext.RouteData.Values["id"]"
+      method="post"
+      class="product-form bg-white rounded border mt-3 p-4">
+    <partial name="_ProductFields" model="Model" />
+    <button class="btn btn-primary">儲存</button>
+    <a class="btn btn-outline-secondary" asp-action="Index">取消</a>
+</form>

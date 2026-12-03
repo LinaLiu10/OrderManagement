@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>@ViewData["Title"]｜OrderManagement</title>
+        <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+        <link rel="stylesheet" href="~/css/site.css" />
+    </head>
+    <body class="bg-light">
+        <header class="border-bottom bg-white mb-4">
+            <nav class="container py-3">
+                <a class="fw-semibold text-dark text-decoration-none" asp-controller="Products" asp-action="Index">OrderManagement</a>
+            </nav>
+        </header>
+        <main class="container pb-5">
+            @if (TempData["Success"] is string success)
+            {
+                <div class="alert alert-success" role="status">@success</div>
+            }
+
+            @if (TempData["Error"] is string error)
+            {
+                <div class="alert alert-danger" role="alert">@error</div>
+            }
+
+            @RenderBody()
+        </main>
+    </body>
+</html>

@@ -1,0 +1,54 @@
+# OrderManagement
+
+第一階段提供商品建檔與庫存維護功能。使用 .NET 10 LTS、ASP.NET Core MVC、Razor 與 Bootstrap，資料存取採 EF Core 10 和 SQLite。測試使用 xUnit 與 Moq。
+
+## 專案分工
+
+| 專案 | 職責 |
+| --- | --- |
+| OrderManagement.Web | Controller、表單 ViewModel、繁體中文畫面、DI 註冊與網站啟動 |
+| OrderManagement.Application | ProductService、輸入與查詢 DTO、Repository 介面、商業例外 |
+| OrderManagement.Domain | Product 實體 |
+| OrderManagement.Infrastructure | SQLite DbContext、Repository 實作、Migration 與初始商品 |
+| OrderManagement.UnitTests | 以 Mock Repository 驗證 ProductService 的讀寫流程與商業規則 |
+
+Application 參考 Domain。Infrastructure 實作 Application 定義的介面，由 Web 在啟動時註冊。每個 HTTP 請求使用各自的 DbContext。
+
+## 本機執行
+
+在包含 `OrderManagement.slnx` 的目錄開啟 PowerShell。下列指令使用上一層 `.dotnet` 內的 SDK。若 SDK 放在其他位置，調整 `$dotnet` 即可。首次還原需要連線至 NuGet。
+
+```powershell
+$dotnet = (Resolve-Path ..\.dotnet\dotnet.exe).Path
+& $dotnet --info
+& $dotnet restore
+& $dotnet build --no-restore
+& $dotnet test --no-build
+& $dotnet run --project OrderManagement.Web --no-build
+```
+
+預設開發網址為 `http://localhost:5080`。從清單可依編號或名稱搜尋，點選商品名稱可查看詳細資料。新增、編輯及確認刪除皆透過含防偽權杖的 POST 表單送出。
+
+## 資料庫與 Migration
+
+Web 啟動時會套用未執行的 Migration。連線設定在 `OrderManagement.Web/appsettings.json` 的 `ConnectionStrings:Products`，相對路徑以 Web 專案的內容根目錄為準。預設建立 `OrderManagement.Web/products.db`。首次套用 Migration 會新增無線鍵盤與零庫存的旅行滑鼠，方便驗證刪除限制。
+
+需要在啟動前更新資料庫，或檢查目前 Migration 時，從方案目錄使用專案內的 EF CLI 工具清單。
+
+```powershell
+$dotnet = (Resolve-Path ..\.dotnet\dotnet.exe).Path
+$env:DOTNET_ROOT = Split-Path $dotnet
+& $dotnet tool restore
+& $dotnet tool run dotnet-ef database update --project OrderManagement.Infrastructure --startup-project OrderManagement.Web
+& $dotnet tool run dotnet-ef migrations list --project OrderManagement.Infrastructure --startup-project OrderManagement.Web
+```
+
+這裡的 `DOTNET_ROOT` 只設定在目前的 PowerShell 程序及其子程序，供 EF 工具找到同一份執行階段。
+
+## 商業規則與測試
+
+- 編號與名稱必填並去除前後空白，編號以大寫儲存。編號不可重複，修改時排除商品本身。
+- 價格須大於零，庫存須為非負整數。只有庫存為零的商品可刪除。
+- 建立與異動時間由 Service 寫入 UTC。修改保留建立時間，找不到商品時中止修改或刪除。
+- 資料庫以唯一索引處理同時寫入相同編號的競爭。寫入期間若庫存或異動時間改變，會提示重新載入商品。
+- 執行 `& $dotnet test` 即可執行單元測試。測試涵蓋查詢、正規化、重複編號、價格與庫存邊界，以及驗證失敗時不得寫入的情境，無須建立 SQLite 資料庫。

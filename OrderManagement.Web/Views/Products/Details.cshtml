@@ -1,0 +1,25 @@
+@model ProductDto
+
+@{
+    ViewData["Title"] = "商品詳細資料";
+}
+
+<h1>商品詳細資料</h1>
+<dl class="row bg-white border rounded p-3 mt-3">
+    <dt class="col-sm-4">商品編號</dt>
+    <dd class="col-sm-8">@Model.Code</dd>
+    <dt class="col-sm-4">商品名稱</dt>
+    <dd class="col-sm-8">@Model.Name</dd>
+    <dt class="col-sm-4">價格</dt>
+    <dd class="col-sm-8">@Model.Price.ToString("G29")</dd>
+    <dt class="col-sm-4">庫存</dt>
+    <dd class="col-sm-8">@Model.Stock</dd>
+    <dt class="col-sm-4">狀態</dt>
+    <dd class="col-sm-8">@(Model.IsActive ? "啟用" : "停用")</dd>
+    <dt class="col-sm-4">建立時間（UTC）</dt>
+    <dd class="col-sm-8">@Model.CreatedAt.ToString("yyyy-MM-dd HH:mm:ss")</dd>
+    <dt class="col-sm-4">異動時間（UTC）</dt>
+    <dd class="col-sm-8">@(Model.UpdatedAt?.ToString("yyyy-MM-dd HH:mm:ss") ?? "尚未修改")</dd>
+</dl>
+<a class="btn btn-primary" asp-action="Edit" asp-route-id="@Model.Id">編輯</a>
+<a class="btn btn-outline-secondary" asp-action="Index">返回清單</a>

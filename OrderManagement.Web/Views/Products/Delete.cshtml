@@ -1,0 +1,12 @@
+@model ProductDto
+
+@{
+    ViewData["Title"] = "確認刪除";
+}
+
+<h1>確認刪除</h1>
+<p>確定要刪除「@Model.Name」（@Model.Code）嗎？目前庫存為 @Model.Stock 件。</p>
+<form method="post" asp-action="Delete" asp-route-id="@Model.Id">
+    <button class="btn btn-danger">確認刪除</button>
+    <a class="btn btn-outline-secondary" asp-action="Index">取消</a>
+</form>
