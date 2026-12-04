@@ -43,10 +43,21 @@ builder.Services.AddScoped<IOrderRepository, OrderRepository>();
 builder.Services.AddScoped<OrderService>();
 
 var app = builder.Build();
-await using (var scope = app.Services.CreateAsyncScope())
+// 本機開發沿用自動遷移；容器部署需明確啟用。
+var inContainer = app.Configuration.GetValue<bool>("DOTNET_RUNNING_IN_CONTAINER");
+if (app.Configuration.GetValue("Database:ApplyMigrations", !inContainer))
 {
-    var db = scope.ServiceProvider.GetRequiredService<ProductDbContext>();
-    await db.Database.MigrateAsync();
+    try
+    {
+        await using var scope = app.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ProductDbContext>();
+        await db.Database.MigrateAsync();
+    }
+    catch (Exception ex)
+    {
+        app.Logger.LogError("啟動時套用資料庫 Migration 失敗，錯誤類型為 {ErrorType}。", ex.GetType().Name);
+        throw;
+    }
 }
 
 if (!app.Environment.IsDevelopment())
