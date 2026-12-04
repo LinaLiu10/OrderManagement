@@ -57,3 +57,22 @@ $env:DOTNET_ROOT = Split-Path $dotnet
 - 建立與異動時間由 Service 寫入 UTC。修改保留建立時間，找不到商品時中止修改或刪除。
 - 資料庫以唯一索引處理同時寫入相同編號的競爭。寫入期間若庫存或異動時間改變，會提示重新載入商品。
 - 執行 `& $dotnet test` 即可執行單元測試。測試涵蓋查詢、正規化、重複編號、價格與庫存邊界，以及驗證失敗時不得寫入的情境，無須建立 PostgreSQL 資料庫。
+
+## REST API
+
+以既有 Development 啟動設定執行 Web 後，可開啟 [Swagger UI](http://localhost:5080/swagger) 操作 API，或讀取 [OpenAPI v1 文件](http://localhost:5080/swagger/v1/swagger.json)。兩者僅在 Development 提供。
+
+API 與 MVC 共用 ProductService、OrderService 及其 Repository，依相同規則計價、扣補庫存與檢查併發。本專案供本機展示，目前未提供身分驗證與授權。
+
+| 方法 | 路徑 | 用途 |
+| --- | --- | --- |
+| GET | `/api/products` | 商品列表，可用 `term` 搜尋 |
+| GET | `/api/products/{id}` | 商品詳細資料 |
+| POST | `/api/products` | 新增商品 |
+| PUT | `/api/products/{id}` | 修改商品 |
+| DELETE | `/api/products/{id}` | 刪除商品 |
+| GET | `/api/orders` | 訂單列表，可用 `orderNo` 搜尋及 `status` 篩選 |
+| GET | `/api/orders/{id}` | 訂單詳細資料 |
+| POST | `/api/orders` | 建立訂單，`items` 每項提供 `productId` 與 `quantity` |
+| POST | `/api/orders/{id}/cancel` | 取消訂單 |
+| POST | `/api/orders/{id}/ship` | 訂單出貨 |

@@ -5,6 +5,7 @@ using OrderManagement.Web.Models;
 namespace OrderManagement.Web.Controllers;
 
 [AutoValidateAntiforgeryToken]
+[TypeFilter<ProductNotFoundFilter>]
 public class ProductsController : Controller
 {
     private readonly ProductService _service;

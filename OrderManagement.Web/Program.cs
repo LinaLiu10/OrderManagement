@@ -1,16 +1,35 @@
+using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.OpenApi;
 using OrderManagement.Application;
 using OrderManagement.Infrastructure;
-using OrderManagement.Web.Controllers;
+using OrderManagement.Domain;
+using OrderManagement.Web.Controllers.Api;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllersWithViews(options =>
 {
-    options.Filters.Add<ProductNotFoundFilter>();
     options.ModelBindingMessageProvider.SetAttemptedValueIsInvalidAccessor(
         (_, field) => $"{field}的格式不正確。");
     options.ModelBindingMessageProvider.SetValueMustNotBeNullAccessor(_ => "請輸入有效的值。");
+}).AddJsonOptions(options =>
+{
+    options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter<OrderStatus>());
+    options.JsonSerializerOptions.RespectRequiredConstructorParameters = true;
+    options.JsonSerializerOptions.RespectNullableAnnotations = true;
+    options.JsonSerializerOptions.UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow;
 });
+
+if (builder.Environment.IsDevelopment())
+{
+    builder.Services.AddSwaggerGen(options =>
+    {
+        options.SupportNonNullableReferenceTypes();
+        options.NonNullableReferenceTypesAsRequired();
+        options.SwaggerDoc("v1", new OpenApiInfo { Title = "OrderManagement API", Version = "v1" });
+        options.DocInclusionPredicate((name, api) => api.GroupName == name);
+    });
+}
 
 var connection = builder.Configuration.GetConnectionString("Products");
 if (string.IsNullOrWhiteSpace(connection))
@@ -40,6 +59,26 @@ if (!app.Environment.IsDevelopment())
     }));
 }
 
+if (app.Environment.IsDevelopment())
+{
+    app.UseSwagger();
+    app.UseSwaggerUI(options =>
+    {
+        options.DocumentTitle = "OrderManagement API";
+        options.SwaggerEndpoint("v1/swagger.json", "OrderManagement API v1");
+    });
+}
+
+app.UseWhen(context => context.Request.Path.StartsWithSegments("/api"), api =>
+{
+    api.UseExceptionHandler(new ExceptionHandlerOptions
+    {
+        ExceptionHandler = ApiExceptionHandler.WriteAsync,
+        AllowStatusCode404Response = true
+    });
+});
+
 app.UseStaticFiles();
+app.MapControllers();
 app.MapControllerRoute("default", "{controller=Products}/{action=Index}/{id:int?}");
 app.Run();

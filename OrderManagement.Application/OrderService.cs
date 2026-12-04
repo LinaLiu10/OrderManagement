@@ -51,7 +51,8 @@ public class OrderService
         {
             if (!products.TryGetValue(line.ProductId, out var product) || !product.IsActive)
             {
-                throw new BusinessRuleException("所選商品不存在或已停用，請重新選擇。");
+                throw new BusinessRuleException("所選商品不存在或已停用，請重新選擇。",
+                    kind: product is null ? BusinessRuleKind.NotFound : BusinessRuleKind.Conflict);
             }
 
             if (line.Quantity <= 0)
@@ -61,7 +62,7 @@ public class OrderService
 
             if (line.Quantity > product.Stock)
             {
-                throw new BusinessRuleException($"商品 {product.Code} 庫存不足。");
+                throw new BusinessRuleException($"商品 {product.Code} 庫存不足。", kind: BusinessRuleKind.Conflict);
             }
 
             try
@@ -99,7 +100,7 @@ public class OrderService
         var order = await GetConfirmedAsync(id, token);
         if (order.Items.Any(item => item.Product.Stock > int.MaxValue - item.Quantity))
         {
-            throw new BusinessRuleException("回補後的庫存超出可處理範圍。");
+            throw new BusinessRuleException("回補後的庫存超出可處理範圍。", kind: BusinessRuleKind.Conflict);
         }
 
         order.Status = OrderStatus.Cancelled;
@@ -126,12 +127,12 @@ public class OrderService
         var order = await _repository.FindAsync(id, token);
         if (order is null)
         {
-            throw new BusinessRuleException("找不到這筆訂單。");
+            throw new BusinessRuleException("找不到這筆訂單。", kind: BusinessRuleKind.NotFound);
         }
 
         if (order.Status != OrderStatus.Confirmed)
         {
-            throw new BusinessRuleException("只有已成立的訂單可以取消或出貨。");
+            throw new BusinessRuleException("只有已成立的訂單可以取消或出貨。", kind: BusinessRuleKind.Conflict);
         }
 
         return order;
