@@ -47,12 +47,12 @@ public class ProductService
         var product = await FindRequiredAsync(id, token);
         if (product.Stock > 0)
         {
-            throw new BusinessRuleException("尚有庫存的商品不可刪除。");
+            throw new BusinessRuleException("尚有庫存的商品不可刪除。", kind: BusinessRuleKind.Conflict);
         }
 
         if (await _repository.HasOrderItemsAsync(id, token))
         {
-            throw new BusinessRuleException("已被訂單引用的商品不可刪除。");
+            throw new BusinessRuleException("已被訂單引用的商品不可刪除。", kind: BusinessRuleKind.Conflict);
         }
 
         await _repository.DeleteAsync(product, token);

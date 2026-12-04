@@ -64,23 +64,23 @@ public class OrderRepository : IOrderRepository
         }
         catch (DbUpdateConcurrencyException ex)
         {
-            throw new BusinessRuleException("訂單或商品已異動，本次操作未儲存。請重新確認。", inner: ex);
+            throw new BusinessRuleException("訂單或商品已異動，本次操作未儲存。請重新確認。", inner: ex, kind: BusinessRuleKind.Conflict);
         }
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException postgres)
         {
             if (postgres.SqlState == PostgresErrorCodes.UniqueViolation && postgres.ConstraintName == "IX_Orders_OrderNo")
             {
-                throw new BusinessRuleException("訂單編號重複，請重新送出。", inner: ex);
+                throw new BusinessRuleException("訂單編號重複，請重新送出。", inner: ex, kind: BusinessRuleKind.Conflict);
             }
 
             if (postgres.SqlState == PostgresErrorCodes.ForeignKeyViolation && postgres.ConstraintName == "FK_OrderItems_Products_ProductId")
             {
-                throw new BusinessRuleException("商品已被刪除，請重新選擇。", inner: ex);
+                throw new BusinessRuleException("商品已被刪除，請重新選擇。", inner: ex, kind: BusinessRuleKind.Conflict);
             }
 
             if (postgres.SqlState == PostgresErrorCodes.DeadlockDetected)
             {
-                throw new BusinessRuleException("其他請求正在異動相同資料，請重新確認後再試。", inner: ex);
+                throw new BusinessRuleException("其他請求正在異動相同資料，請重新確認後再試。", inner: ex, kind: BusinessRuleKind.Conflict);
             }
 
             throw;
