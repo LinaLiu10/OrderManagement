@@ -34,11 +34,21 @@ public class ProductService
         return product.Id;
     }
 
-    public async Task UpdateAsync(int id, ProductInput input, CancellationToken token)
+    public async Task UpdateAsync(int id, ProductInput input, DateTime? originalUpdatedAt, CancellationToken token)
     {
         var product = await FindRequiredAsync(id, token);
+        if (originalUpdatedAt.HasValue && originalUpdatedAt.Value.Kind != DateTimeKind.Utc)
+        {
+            throw new BusinessRuleException("原始商品版本必須使用 UTC 時間（Z）。", nameof(originalUpdatedAt));
+        }
+
+        if (product.UpdatedAt != originalUpdatedAt)
+        {
+            throw new BusinessRuleException("商品資料已異動，請重新載入商品資料後再修改。", kind: BusinessRuleKind.Conflict);
+        }
+
         await ApplyInputAsync(product, input, id, token);
-        product.UpdatedAt = DateTime.UtcNow;
+        product.MarkUpdated(DateTime.UtcNow);
         await _repository.UpdateAsync(product, token);
     }
 
@@ -47,7 +57,12 @@ public class ProductService
         var product = await FindRequiredAsync(id, token);
         if (product.Stock > 0)
         {
-            throw new BusinessRuleException("尚有庫存的商品不可刪除。");
+            throw new BusinessRuleException("尚有庫存的商品不可刪除。", kind: BusinessRuleKind.Conflict);
+        }
+
+        if (await _repository.HasOrderItemsAsync(id, token))
+        {
+            throw new BusinessRuleException("已被訂單引用的商品不可刪除。", kind: BusinessRuleKind.Conflict);
         }
 
         await _repository.DeleteAsync(product, token);

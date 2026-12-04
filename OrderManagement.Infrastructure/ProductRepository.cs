@@ -1,4 +1,4 @@
-using Microsoft.Data.Sqlite;
+using Npgsql;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using OrderManagement.Application;
@@ -36,6 +36,11 @@ public class ProductRepository : IProductRepository
         return _dbContext.Products.SingleOrDefaultAsync(p => p.Id == id, token);
     }
 
+    public Task<bool> HasOrderItemsAsync(int productId, CancellationToken token)
+    {
+        return _dbContext.OrderItems.AnyAsync(i => i.ProductId == productId, token);
+    }
+
     public Task<bool> CodeExistsAsync(string code, int? exceptId, CancellationToken token)
     {
         return _dbContext.Products.AnyAsync(
@@ -69,13 +74,20 @@ public class ProductRepository : IProductRepository
         catch (DbUpdateConcurrencyException ex)
         {
             _logger.LogWarning(ex, "儲存時商品 {ProductId} 已被修改或刪除", product.Id);
-            throw new BusinessRuleException("商品已異動，請重新載入後再試。", inner: ex);
+            throw new BusinessRuleException("商品已異動，請重新載入後再試。", inner: ex, kind: BusinessRuleKind.Conflict);
+        }
+        catch (DbUpdateException ex) when (
+            ex.InnerException is PostgresException postgres &&
+            postgres.SqlState == PostgresErrorCodes.ForeignKeyViolation &&
+            postgres.ConstraintName == "FK_OrderItems_Products_ProductId")
+        {
+            throw new BusinessRuleException("已被訂單引用的商品不可刪除。", inner: ex, kind: BusinessRuleKind.Conflict);
         }
         // 兩筆請求可能同時通過編號檢查。只轉換商品編號索引的衝突。
         catch (DbUpdateException ex) when (
-            ex.InnerException is SqliteException sqlite &&
-            sqlite.SqliteExtendedErrorCode == 2067 &&
-            sqlite.Message.Contains("Products.Code", StringComparison.Ordinal))
+            ex.InnerException is PostgresException postgres &&
+            postgres.SqlState == PostgresErrorCodes.UniqueViolation &&
+            postgres.ConstraintName == "IX_Products_Code")
         {
             _logger.LogWarning(ex, "寫入商品編號 {ProductCode} 時發生唯一索引衝突", product.Code);
             throw new DuplicateCodeException(ex);

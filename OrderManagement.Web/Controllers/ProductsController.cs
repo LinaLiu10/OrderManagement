@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.AspNetCore.Mvc;
 using OrderManagement.Application;
 using OrderManagement.Web.Models;
@@ -5,6 +6,7 @@ using OrderManagement.Web.Models;
 namespace OrderManagement.Web.Controllers;
 
 [AutoValidateAntiforgeryToken]
+[TypeFilter<ProductNotFoundFilter>]
 public class ProductsController : Controller
 {
     private readonly ProductService _service;
@@ -64,13 +66,19 @@ public class ProductsController : Controller
             Name = product.Name,
             Price = product.Price,
             Stock = product.Stock,
-            IsActive = product.IsActive
+            IsActive = product.IsActive,
+            OriginalUpdatedAt = product.UpdatedAt?.ToString("O", CultureInfo.InvariantCulture) ?? "null"
         });
     }
 
     [HttpPost]
     public async Task<IActionResult> Edit([FromRoute] int id, ProductForm form, CancellationToken token)
     {
+        if (!form.TryGetOriginalVersion(out var version))
+        {
+            ModelState.AddModelError("", "商品版本無效，請重新載入商品資料後再修改。");
+        }
+
         if (!ModelState.IsValid)
         {
             return View(form);
@@ -78,7 +86,7 @@ public class ProductsController : Controller
 
         try
         {
-            await _service.UpdateAsync(id, form.ToInput(), token);
+            await _service.UpdateAsync(id, form.ToInput(), version, token);
             TempData["Success"] = "商品已更新。";
             return RedirectToAction(nameof(Details), new { id });
         }

@@ -9,6 +9,7 @@
       asp-route-id="@ViewContext.RouteData.Values["id"]"
       method="post"
       class="product-form bg-white rounded border mt-3 p-4">
+    <input type="hidden" asp-for="OriginalUpdatedAt" />
     <partial name="_ProductFields" model="Model" />
     <button class="btn btn-primary">儲存</button>
     <a class="btn btn-outline-secondary" asp-action="Index">取消</a>

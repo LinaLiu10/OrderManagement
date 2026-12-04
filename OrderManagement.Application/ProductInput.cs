@@ -1,6 +1,6 @@
 namespace OrderManagement.Application;
 
-public sealed record ProductInput(
+public record ProductInput(
     string Code,
     string Name,
     decimal Price,
