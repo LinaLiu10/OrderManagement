@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using OrderManagement.Application;
+using OrderManagement.Web.Models.Api;
 
 namespace OrderManagement.Web.Controllers.Api;
 
@@ -49,9 +50,9 @@ public class ProductsApiController : ControllerBase
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
-    public async Task<IActionResult> Update(int id, ProductInput input, CancellationToken token)
+    public async Task<IActionResult> Update(int id, UpdateProductRequest input, CancellationToken token)
     {
-        await _service.UpdateAsync(id, input, token);
+        await _service.UpdateAsync(id, input, input.OriginalUpdatedAt, token);
         return NoContent();
     }
 

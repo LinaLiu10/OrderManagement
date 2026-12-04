@@ -88,7 +88,7 @@ public class OrderService
         foreach (var item in order.Items)
         {
             item.Product.Stock -= item.Quantity;
-            item.Product.UpdatedAt = order.CreatedAt;
+            item.Product.MarkUpdated(order.CreatedAt);
         }
 
         await _repository.AddAsync(order, token);
@@ -108,7 +108,7 @@ public class OrderService
         foreach (var item in order.Items)
         {
             item.Product.Stock += item.Quantity;
-            item.Product.UpdatedAt = order.UpdatedAt;
+            item.Product.MarkUpdated(order.UpdatedAt.Value);
         }
 
         await _repository.SaveAsync(token);

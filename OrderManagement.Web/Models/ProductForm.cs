@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Globalization;
 using OrderManagement.Application;
 
 namespace OrderManagement.Web.Models;
@@ -19,6 +20,26 @@ public class ProductForm
 
     [Display(Name = "啟用商品")]
     public bool IsActive { get; set; } = true;
+
+    public string? OriginalUpdatedAt { get; set; }
+
+    public bool TryGetOriginalVersion(out DateTime? version)
+    {
+        version = null;
+        if (OriginalUpdatedAt == "null")
+        {
+            return true;
+        }
+
+        if (DateTime.TryParseExact(OriginalUpdatedAt, "O", CultureInfo.InvariantCulture,
+            DateTimeStyles.RoundtripKind, out var timestamp) && timestamp.Kind == DateTimeKind.Utc)
+        {
+            version = timestamp;
+            return true;
+        }
+
+        return false;
+    }
 
     public ProductInput ToInput()
     {

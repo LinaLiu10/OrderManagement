@@ -115,7 +115,7 @@ public class ProductServiceTests
         var before = DateTime.UtcNow;
         _repository.Setup(r => r.CodeExistsAsync(expected, null, _token)).ReturnsAsync(true);
 
-        await _service.UpdateAsync(product.Id, _input with { Code = code, Name = " 滑鼠 ", IsActive = false }, _token);
+        await _service.UpdateAsync(product.Id, _input with { Code = code, Name = " 滑鼠 ", IsActive = false }, product.UpdatedAt, _token);
 
         Assert.Equal(expected, product.Code);
         Assert.Equal("滑鼠", product.Name);
@@ -133,7 +133,7 @@ public class ProductServiceTests
     [Fact]
     public async Task Update_rejects_missing_product_without_writing()
     {
-        await Assert.ThrowsAsync<ProductNotFoundException>(() => _service.UpdateAsync(42, _input, _token));
+        await Assert.ThrowsAsync<ProductNotFoundException>(() => _service.UpdateAsync(42, _input, null, _token));
 
         VerifyNoWrites();
     }
@@ -145,7 +145,7 @@ public class ProductServiceTests
         _repository.Setup(r => r.CodeExistsAsync("OTHER", product.Id, _token)).ReturnsAsync(true);
 
         await Assert.ThrowsAsync<DuplicateCodeException>(() =>
-            _service.UpdateAsync(product.Id, _input with { Code = "other" }, _token));
+            _service.UpdateAsync(product.Id, _input with { Code = "other" }, product.UpdatedAt, _token));
 
         Assert.Equal("KB-01", product.Code);
         VerifyNoWrites();
@@ -160,10 +160,60 @@ public class ProductServiceTests
         var product = ExistingProduct();
         var invalid = _input with { Price = price, Stock = stock };
 
-        var error = await Assert.ThrowsAsync<BusinessRuleException>(() => _service.UpdateAsync(product.Id, invalid, _token));
+        var error = await Assert.ThrowsAsync<BusinessRuleException>(() => _service.UpdateAsync(product.Id, invalid, product.UpdatedAt, _token));
 
         Assert.Equal(field, error.Field);
         Assert.Null(product.UpdatedAt);
+        VerifyNoWrites();
+    }
+
+    [Fact]
+    public async Task Update_with_null_original_and_current_versions_saves_a_utc_microsecond_version()
+    {
+        var product = ExistingProduct();
+
+        await _service.UpdateAsync(product.Id, _input, null, _token);
+
+        Assert.NotNull(product.UpdatedAt);
+        Assert.Equal(DateTimeKind.Utc, product.UpdatedAt.Value.Kind);
+        Assert.Equal(0L, product.UpdatedAt.Value.Ticks % TimeSpan.TicksPerMicrosecond);
+        _repository.Verify(r => r.UpdateAsync(product, _token), Times.Once);
+    }
+
+    [Fact]
+    public async Task Update_with_matching_version_advances_it_even_when_clock_is_behind()
+    {
+        var product = ExistingProduct();
+        var original = DateTime.UtcNow.Date.AddDays(1).AddMicroseconds(123456);
+        product.UpdatedAt = original;
+
+        await _service.UpdateAsync(product.Id, _input, original, _token);
+
+        Assert.Equal(original.AddMicroseconds(1), product.UpdatedAt);
+        Assert.Equal(_input.Name, product.Name);
+        _repository.Verify(r => r.UpdateAsync(product, _token), Times.Once);
+    }
+
+    [Theory]
+    [InlineData(null, 1)]
+    [InlineData(1, 2)]
+    [InlineData(1, null)]
+    public async Task Update_with_mismatched_version_preserves_product_without_writing(int? originalMicros, int? currentMicros)
+    {
+        var product = ExistingProduct();
+        DateTime? original = originalMicros.HasValue ? DateTime.UnixEpoch.AddMicroseconds(originalMicros.Value) : null;
+        DateTime? current = currentMicros.HasValue ? DateTime.UnixEpoch.AddMicroseconds(currentMicros.Value) : null;
+        product.UpdatedAt = current;
+        product.Name = "原始名稱";
+        product.Stock = 3;
+
+        var error = await Assert.ThrowsAsync<BusinessRuleException>(() =>
+            _service.UpdateAsync(product.Id, _input with { Stock = 5 }, original, _token));
+
+        Assert.Equal(BusinessRuleKind.Conflict, error.Kind);
+        Assert.Equal("原始名稱", product.Name);
+        Assert.Equal(3, product.Stock);
+        Assert.Equal(current, product.UpdatedAt);
         VerifyNoWrites();
     }
 

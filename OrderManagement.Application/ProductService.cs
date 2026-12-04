@@ -34,11 +34,21 @@ public class ProductService
         return product.Id;
     }
 
-    public async Task UpdateAsync(int id, ProductInput input, CancellationToken token)
+    public async Task UpdateAsync(int id, ProductInput input, DateTime? originalUpdatedAt, CancellationToken token)
     {
         var product = await FindRequiredAsync(id, token);
+        if (originalUpdatedAt.HasValue && originalUpdatedAt.Value.Kind != DateTimeKind.Utc)
+        {
+            throw new BusinessRuleException("原始商品版本必須使用 UTC 時間（Z）。", nameof(originalUpdatedAt));
+        }
+
+        if (product.UpdatedAt != originalUpdatedAt)
+        {
+            throw new BusinessRuleException("商品資料已異動，請重新載入商品資料後再修改。", kind: BusinessRuleKind.Conflict);
+        }
+
         await ApplyInputAsync(product, input, id, token);
-        product.UpdatedAt = DateTime.UtcNow;
+        product.MarkUpdated(DateTime.UtcNow);
         await _repository.UpdateAsync(product, token);
     }
 

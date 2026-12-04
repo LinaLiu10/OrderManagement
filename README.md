@@ -71,6 +71,7 @@ dotnet tool run dotnet-ef migrations list --project OrderManagement.Infrastructu
 - 已成立訂單可取消或出貨。取消與回補庫存在同一次儲存完成，出貨只變更訂單。資料庫更新會檢查原訂單狀態與涉及異動的商品版本；發生衝突時整筆回滾，請重新載入確認。
 - 建立與異動時間由 Service 寫入 UTC。修改保留建立時間，找不到商品時中止修改或刪除。
 - 資料庫以唯一索引處理同時寫入相同編號的競爭。寫入期間若庫存或異動時間改變，會提示重新載入商品。
+- 商品編輯表單保留開啟時的版本。送出前若已有商品修改、下單扣庫存或取消回補，系統會拒絕舊資料，請重新載入商品後再編輯。
 - 執行 `dotnet test` 即可執行單元測試。測試涵蓋查詢、正規化、重複編號、價格與庫存邊界，以及驗證失敗時不得寫入的情境，無須建立 PostgreSQL 資料庫。
 
 ## REST API
@@ -78,6 +79,8 @@ dotnet tool run dotnet-ef migrations list --project OrderManagement.Infrastructu
 以既有 Development 啟動設定執行 Web 後，可開啟 [Swagger UI](http://localhost:5080/swagger) 操作 API，或讀取 [OpenAPI v1 文件](http://localhost:5080/swagger/v1/swagger.json)。兩者僅在 Development 提供。
 
 API 與 MVC 共用 ProductService、OrderService 及其 Repository，依相同規則計價、扣補庫存與檢查併發。本專案供本機展示，目前未提供身分驗證與授權。
+
+修改商品時，將 GET 回傳的 `updatedAt` 原值放入 PUT 的 `originalUpdatedAt` 欄位。請保留 UTC 字串的 `Z` 與完整小數秒。如果 GET 回傳 `null`，請明確傳入 `"originalUpdatedAt": null`。省略欄位或格式錯誤會收到 HTTP 400，版本過期會收到 HTTP 409。收到 409 後請重新取得商品並確認最新庫存再送出。
 
 | 方法 | 路徑 | 用途 |
 | --- | --- | --- |
